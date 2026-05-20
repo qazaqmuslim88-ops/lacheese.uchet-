@@ -303,6 +303,14 @@
       color:var(--muted-dark);padding:14px 16px 6px;
     }
 
+    /* ── JOURNAL DELETE BUTTON (admin only) ── */
+    .jdel-btn{
+      background:none;border:1.5px solid rgba(200,48,42,0.22);border-radius:7px;
+      color:var(--rouge);font-size:14px;padding:5px 8px;cursor:pointer;
+      flex-shrink:0;transition:all .15s;line-height:1;
+    }
+    .jdel-btn:active{background:var(--rouge-soft);transform:scale(.92)}
+
     /* ── ANALYTICS ──────────────────────── */
     .analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 14px}
     .a-card{background:var(--white);border-radius:var(--r-sm);padding:15px;box-shadow:var(--shadow)}
@@ -313,6 +321,74 @@
     .a-key{font-size:10px;font-weight:700;color:var(--muted-dark);text-transform:uppercase;letter-spacing:1px;margin-top:4px}
     .chart-wrap{position:relative;height:200px;padding:8px 0}
     .chart-title{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:8px}
+
+    /* ── ANALYTICS FILTERS ──────────────── */
+    .an-filters-block{
+      background:var(--white);border-radius:var(--r);
+      margin:0 16px 14px;padding:16px;
+      box-shadow:var(--shadow);
+    }
+    .an-filters-title{
+      font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;
+      color:var(--muted-dark);margin-bottom:12px;
+    }
+    .an-filters-row{
+      display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;
+    }
+    .an-filters-row.full{grid-template-columns:1fr}
+    .an-filter-group{display:flex;flex-direction:column;gap:4px}
+    .an-filter-label{
+      font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;
+      color:var(--muted-dark);
+    }
+    .an-filter-input,.an-filter-select{
+      border:1.5px solid var(--cream-dark);border-radius:var(--r-sm);
+      padding:9px 11px;font-family:var(--font-b);font-size:13px;
+      color:var(--ink);background:var(--cream);outline:none;width:100%;
+    }
+    .an-filter-input:focus,.an-filter-select:focus{border-color:var(--rouge)}
+    .an-filters-btns{display:flex;gap:8px;margin-top:4px}
+    .an-btn-apply{
+      flex:1;background:var(--rouge);color:var(--white);border:none;
+      border-radius:var(--r-sm);padding:10px;font-family:var(--font-b);
+      font-size:13px;font-weight:600;cursor:pointer;transition:background .15s;
+    }
+    .an-btn-apply:active{background:var(--rouge-deep)}
+    .an-btn-reset{
+      background:rgba(0,0,0,0.06);color:var(--ink);border:none;
+      border-radius:var(--r-sm);padding:10px 16px;font-family:var(--font-b);
+      font-size:13px;font-weight:500;cursor:pointer;transition:background .15s;
+    }
+    .an-btn-reset:active{background:rgba(0,0,0,0.12)}
+    /* ── ANALYTICS TABLE ─────────────────── */
+    .an-table-block{
+      background:var(--white);border-radius:var(--r);
+      margin:0 16px 16px;padding:16px;
+      box-shadow:var(--shadow);
+    }
+    .an-table-title{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:12px}
+    .an-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .an-table{width:100%;border-collapse:collapse;font-size:12px}
+    .an-table th{
+      background:var(--cream);color:var(--muted-dark);
+      font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;
+      padding:8px 10px;text-align:left;border-bottom:2px solid var(--cream-dark);white-space:nowrap;
+    }
+    .an-table td{
+      padding:9px 10px;border-bottom:1px solid var(--cream-dark);
+      color:var(--ink);vertical-align:middle;
+    }
+    .an-table tr:last-child td{border-bottom:none}
+    .an-table tr:hover td{background:rgba(200,48,42,0.04)}
+    .an-td-name{font-weight:600;white-space:nowrap}
+    .an-td-cat{color:var(--muted-dark);font-size:11px;white-space:nowrap}
+    .an-td-in{color:var(--success);font-weight:600}
+    .an-td-out{color:var(--rouge);font-weight:600}
+    .an-td-diff-pos{color:var(--success);font-weight:600}
+    .an-td-diff-neg{color:var(--rouge);font-weight:600}
+    .an-td-diff-zero{color:var(--muted-dark)}
+    .an-td-stock{font-weight:700}
+    .an-table-empty{text-align:center;padding:20px;color:var(--muted-dark);font-size:13px}
 
     /* ── ADMIN ──────────────────────────── */
     .admin-section{padding:0 16px 12px}
@@ -1017,6 +1093,10 @@ const state = {
   attendancePaymentsSupabaseMissing: false,
   expensesSupabaseMissing: false,
   expenseCategoriesSupabaseMissing: false,
+  analyticsDateFrom: '',
+  analyticsDateTo: '',
+  analyticsProductFilter: 'all',
+  analyticsCategoryFilter: 'all',
 };
 
 let pinBuffer = '';
@@ -1158,12 +1238,13 @@ const svc = {
       }));
 
       // Объединяем stock_in + stock_out → единый массив movements для совместимости
-      const inMvs  = (stockIn  || []).map(r => ({
+      // is_deleted=true — мягко удалённые записи не попадают в кэш
+      const inMvs  = (stockIn  || []).filter(r => !r.is_deleted).map(r => ({
         id: r.id, productId: r.product_id, type: r.is_correction ? 'CORRECTION' : 'IN',
         quantity: r.qty, userId: r.user_id, userName: r.user_name,
         comment: r.comment || '', created_at: r.created_at,
       }));
-      const outMvs = (stockOut || []).map(r => ({
+      const outMvs = (stockOut || []).filter(r => !r.is_deleted).map(r => ({
         id: r.id, productId: r.product_id, type: 'OUT',
         quantity: r.qty, userId: r.user_id, userName: r.user_name,
         comment: r.comment || '', created_at: r.created_at,
@@ -3212,18 +3293,25 @@ function renderJournal() {
   if (!mvs.length) {
     bodyHtml = '<div class="empty"><p>Нет записей за выбранный период</p></div>';
   } else {
+    const isAdmin = state.currentUser?.role === 'admin';
     Object.entries(groups).forEach(([day, items]) => {
       bodyHtml += `<div class="date-group-label">${day}</div><div class="journal-list">`;
       items.forEach(m => {
         const sign = m.type === 'IN' ? '+' : m.type === 'OUT' ? '−' : '±';
+        const delBtn = isAdmin
+          ? `<button class="jdel-btn" onclick="confirmDeleteMovement('${m.id}')" title="Удалить запись">🗑</button>`
+          : '';
         bodyHtml += `
-          <div class="journal-item">
+          <div class="journal-item" id="jitem-${m.id}">
             <div class="jtype ${m.type}">${m.type === 'IN' ? 'Жасалған' : m.type === 'OUT' ? 'Кеткен' : 'КОР'}</div>
             <div class="jbody">
               <div class="jprod">${stock.productName(m.productId)}</div>
               <div class="jmeta">${new Date(m.created_at).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'})} · ${m.userName}${m.comment ? ' · ' + m.comment : ''}</div>
             </div>
-            <div class="jqty">${sign}${m.quantity}</div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div class="jqty">${sign}${m.quantity}</div>
+              ${delBtn}
+            </div>
           </div>`;
       });
       bodyHtml += '</div>';
@@ -3249,19 +3337,179 @@ function setJFilter(key, val) {
   renderJournal();
 }
 
+// ── Мягкое удаление записи Журнала (только admin) ─────────────────────────
+function confirmDeleteMovement(id) {
+  if (state.currentUser?.role !== 'admin') return;
+  const mv = db._cache.movements.find(m => m.id === id);
+  if (!mv) return;
+  const typeLabel = mv.type === 'IN' ? 'Жасалған' : mv.type === 'OUT' ? 'Кеткен' : 'Коррекция';
+  const prodName  = stock.productName(mv.productId);
+  const sign      = mv.type === 'IN' ? '+' : mv.type === 'OUT' ? '−' : '±';
+  openModal(`
+    <div class="modal-title">Удалить запись журнала?</div>
+    <div class="field-hint" style="margin-bottom:14px">
+      <b>${typeLabel}</b> · ${prodName} · ${sign}${mv.quantity} шт.<br>
+      <span style="font-size:11px;opacity:.75">${new Date(mv.created_at).toLocaleString('ru-RU')} · ${mv.userName}</span><br><br>
+      Запись будет скрыта из журнала, не будет влиять на остатки и аналитику.
+      История в Supabase сохранится с пометкой is_deleted.
+    </div>
+    <div class="field-group" style="margin-bottom:14px">
+      <label class="field-label">Причина удаления (необязательно)</label>
+      <input class="field-input" id="del-reason" placeholder="Ошибка ввода, дубликат..." autocomplete="off">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal()">Отмена</button>
+      <button class="btn btn-rouge" onclick="deleteMovement('${id}')">Удалить</button>
+    </div>`);
+}
+
+async function deleteMovement(id) {
+  if (state.currentUser?.role !== 'admin') return;
+  const mv = db._cache.movements.find(m => m.id === id);
+  if (!mv) { closeModal(); return; }
+
+  const reason = (document.getElementById('del-reason')?.value || '').trim();
+
+  // 1. Убираем из кэша немедленно (влияет на остатки/аналитику/журнал сразу)
+  db._cache.movements = db._cache.movements.filter(m => m.id !== id);
+
+  // 2. Убираем из очереди pending, если запись там ещё ждала отправки
+  const pending = db.getPending().filter(m => m.id !== id);
+  db.savePending(pending);
+
+  // 3. Пишем в Supabase мягкое удаление (PATCH в нужную таблицу)
+  if (state.supabaseReady && state.isOnline) {
+    const table = mv.type === 'OUT' ? 'stock_out' : 'stock_in';
+    const patch = {
+      is_deleted: true,
+      deleted_at: new Date().toISOString(),
+      deleted_by: state.currentUser.id,
+    };
+    if (reason) patch.delete_reason = reason;
+    await supabaseRequest(`${table}?id=eq.${id}`, 'PATCH', patch);
+    svc.logActivity('delete_movement', {
+      movementId: id,
+      productId: mv.productId,
+      type: mv.type,
+      quantity: mv.quantity,
+      reason: reason || '',
+    });
+  }
+
+  closeModal();
+  showToast('Запись удалена из журнала', 'success');
+  renderJournal();
+}
+
 // ══════════════════════════════════════════════
 // ANALYTICS
 // ══════════════════════════════════════════════
+// ── Analytics helpers ──────────────────────────────
+function getAnalyticsMovements() {
+  const all = db.getMovements().filter(m => !m.is_deleted && !m.isDeleted);
+  const from = state.analyticsDateFrom;
+  const to   = state.analyticsDateTo;
+  const cat  = state.analyticsCategoryFilter;
+  const prod = state.analyticsProductFilter;
+  const products = db.getProducts();
+  return all.filter(m => {
+    const dateStr = (m.created_at || '').slice(0,10);
+    if (from && dateStr < from) return false;
+    if (to   && dateStr > to)   return false;
+    if (cat !== 'all' || prod !== 'all') {
+      const p = products.find(x => x.id === m.productId);
+      if (!p) return false;
+      if (cat !== 'all' && (p.category || '') !== cat) return false;
+      if (prod !== 'all' && m.productId !== prod) return false;
+    }
+    return true;
+  });
+}
+
+function applyAnalyticsFilters() {
+  state.analyticsDateFrom      = (document.getElementById('an-date-from') || {}).value || '';
+  state.analyticsDateTo        = (document.getElementById('an-date-to')   || {}).value || '';
+  state.analyticsCategoryFilter= (document.getElementById('an-cat-select')  || {}).value || 'all';
+  state.analyticsProductFilter = (document.getElementById('an-prod-select') || {}).value || 'all';
+  renderAnalytics();
+}
+
+function resetAnalyticsFilters() {
+  state.analyticsDateFrom       = '';
+  state.analyticsDateTo         = '';
+  state.analyticsCategoryFilter = 'all';
+  state.analyticsProductFilter  = 'all';
+  renderAnalytics();
+}
+
+function renderAnalyticsTable(mvs, products) {
+  // Текущий остаток считаем по ВСЕМ движениям (без is_deleted) — без фильтра дат
+  const allMvs = db.getMovements().filter(m => !m.is_deleted && !m.isDeleted);
+  const cat  = state.analyticsCategoryFilter;
+  const prod = state.analyticsProductFilter;
+
+  // Определяем список товаров для отображения
+  let visibleProducts = products.filter(p => p.isActive && !p.isDeleted);
+  if (cat  !== 'all') visibleProducts = visibleProducts.filter(p => (p.category || '') === cat);
+  if (prod !== 'all') visibleProducts = visibleProducts.filter(p => p.id === prod);
+
+  if (!visibleProducts.length) {
+    return `<div class="an-table-empty">Нет товаров для отображения</div>`;
+  }
+
+  const rows = visibleProducts.map(p => {
+    const periodIn  = mvs.filter(m => m.productId === p.id && m.type === 'IN').reduce((s,m) => s+m.quantity, 0);
+    const periodOut = mvs.filter(m => m.productId === p.id && m.type === 'OUT').reduce((s,m) => s+m.quantity, 0);
+    const diff = periodIn - periodOut;
+    // Текущий остаток — по всем движениям склада
+    const curIn  = allMvs.filter(m => m.productId === p.id && m.type === 'IN').reduce((s,m) => s+m.quantity, 0);
+    const curOut = allMvs.filter(m => m.productId === p.id && m.type === 'OUT').reduce((s,m) => s+m.quantity, 0);
+    const curStock = curIn - curOut;
+
+    const diffClass = diff > 0 ? 'an-td-diff-pos' : diff < 0 ? 'an-td-diff-neg' : 'an-td-diff-zero';
+    const diffSign  = diff > 0 ? '+' : '';
+    return `<tr>
+      <td class="an-td-name">${p.name}</td>
+      <td class="an-td-cat">${p.category || '—'}</td>
+      <td class="an-td-in">${periodIn}</td>
+      <td class="an-td-out">${periodOut}</td>
+      <td class="${diffClass}">${diffSign}${diff}</td>
+      <td class="an-td-stock">${curStock}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+    <div class="an-table-wrap">
+      <table class="an-table">
+        <thead>
+          <tr>
+            <th>Товар</th>
+            <th>Категория</th>
+            <th>Жасалған</th>
+            <th>Кеткен</th>
+            <th>Разница</th>
+            <th>Остаток</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
 function renderAnalytics() {
   if (!auth.can('analytics')) { showAccessDenied(); return; }
   const mvs = db.getMovements();
+  const filteredMvs = getAnalyticsMovements();
+  const products = db.getProducts();
   const stocks = stock.allStocks();
-  const totalIn  = mvs.filter(m => m.type === 'IN').reduce((s,m) => s + m.quantity, 0);
-  const totalOut = mvs.filter(m => m.type === 'OUT').reduce((s,m) => s + m.quantity, 0);
+
+  // Карточки считаются по фильтрованным движениям
+  const totalIn  = filteredMvs.filter(m => m.type === 'IN').reduce((s,m) => s + m.quantity, 0);
+  const totalOut = filteredMvs.filter(m => m.type === 'OUT').reduce((s,m) => s + m.quantity, 0);
   const lowCount = stock.lowStock().length;
   const totalItems = stocks.reduce((s,p) => s + p.stock, 0);
 
-  // last 7 days data
+  // last 7 days data (всегда по всем движениям, без фильтра)
   const days = [];
   const inData = [], outData = [];
   for (let i = 6; i >= 0; i--) {
@@ -3272,26 +3520,82 @@ function renderAnalytics() {
     outData.push(mvs.filter(m => m.type === 'OUT' && m.created_at.startsWith(dayStr)).reduce((s,m)=>s+m.quantity,0));
   }
 
-  // top products by OUT
+  // top products by OUT (всегда по всем движениям)
   const outByProduct = {};
   mvs.filter(m => m.type === 'OUT').forEach(m => {
     outByProduct[m.productId] = (outByProduct[m.productId] || 0) + m.quantity;
   });
   const topProds = Object.entries(outByProduct).sort((a,b) => b[1] - a[1]).slice(0,5);
 
+  // Опции для фильтров
+  const activeProds = products.filter(p => p.isActive && !p.isDeleted);
+  const cats = [...new Set(activeProds.map(p => p.category || 'Без категории'))].sort();
+  const catOptions = cats.map(c =>
+    `<option value="${c}" ${state.analyticsCategoryFilter === c ? 'selected' : ''}>${c}</option>`
+  ).join('');
+  // При смене категории — фильтр товаров
+  const filteredForProd = state.analyticsCategoryFilter === 'all'
+    ? activeProds
+    : activeProds.filter(p => (p.category || '') === state.analyticsCategoryFilter);
+  const prodOptions = filteredForProd.map(p =>
+    `<option value="${p.id}" ${state.analyticsProductFilter === p.id ? 'selected' : ''}>${p.name}</option>`
+  ).join('');
+
+  const tableHTML = renderAnalyticsTable(filteredMvs, products);
+  const periodLabel = (state.analyticsDateFrom || state.analyticsDateTo)
+    ? `${state.analyticsDateFrom || '...'} — ${state.analyticsDateTo || '...'}`
+    : 'За всё время';
+
   document.getElementById('main-content').innerHTML = `
     <div class="screen-header">
       <div class="screen-title">Аналитика</div>
       <div class="screen-desc">Статистика движения товаров</div>
     </div>
+
+    <!-- Фильтры аналитики -->
+    <div class="an-filters-block">
+      <div class="an-filters-title">🔍 Фильтры</div>
+      <div class="an-filters-row">
+        <div class="an-filter-group">
+          <label class="an-filter-label">Дата от</label>
+          <input type="date" id="an-date-from" class="an-filter-input" value="${state.analyticsDateFrom}">
+        </div>
+        <div class="an-filter-group">
+          <label class="an-filter-label">Дата до</label>
+          <input type="date" id="an-date-to" class="an-filter-input" value="${state.analyticsDateTo}">
+        </div>
+      </div>
+      <div class="an-filters-row">
+        <div class="an-filter-group">
+          <label class="an-filter-label">Категория</label>
+          <select id="an-cat-select" class="an-filter-select" onchange="applyAnalyticsFilters()">
+            <option value="all" ${state.analyticsCategoryFilter === 'all' ? 'selected' : ''}>Все категории</option>
+            ${catOptions}
+          </select>
+        </div>
+        <div class="an-filter-group">
+          <label class="an-filter-label">Товар</label>
+          <select id="an-prod-select" class="an-filter-select">
+            <option value="all" ${state.analyticsProductFilter === 'all' ? 'selected' : ''}>Все товары</option>
+            ${prodOptions}
+          </select>
+        </div>
+      </div>
+      <div class="an-filters-btns">
+        <button class="an-btn-apply" onclick="applyAnalyticsFilters()">Показать</button>
+        <button class="an-btn-reset" onclick="resetAnalyticsFilters()">Сбросить</button>
+      </div>
+    </div>
+
+    <!-- Карточки аналитики (по фильтру) -->
     <div class="analytics-grid">
       <div class="a-card">
         <div class="a-val ok">${totalIn}</div>
-        <div class="a-key">Барлығы жасалған</div>
+        <div class="a-key">Жасалған за период</div>
       </div>
       <div class="a-card">
         <div class="a-val danger">${totalOut}</div>
-        <div class="a-key">Барлығы кеткен</div>
+        <div class="a-key">Кеткен за период</div>
       </div>
       <div class="a-card">
         <div class="a-val">${totalItems}</div>
@@ -3310,6 +3614,13 @@ function renderAnalytics() {
         <div class="chart-wrap"><canvas id="chart-top"></canvas></div>
       </div>
     </div>
+
+    <!-- Таблица по товарам -->
+    <div class="an-table-block">
+      <div class="an-table-title">📋 Аналитика по товарам <span style="font-size:11px;font-weight:400;color:var(--muted-dark)">${periodLabel}</span></div>
+      ${tableHTML}
+    </div>
+
     <div style="height:16px"></div>`;
 
   // build charts after DOM
