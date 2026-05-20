@@ -655,6 +655,7 @@
     }
     .att-cal-day.half-day span{position:relative;z-index:1;color:var(--ink)}
     .att-cal-day.absent-day{background:#FEE2E2;color:#DC2626;border-color:#FCA5A5}
+    .att-cal-day.day-off{background:#FEF9C3;color:#92400E;border-color:#FDE68A}
     .att-cal-day.today{box-shadow:0 0 0 2px var(--rouge)!important}
     .att-cal-day.full-day.today{box-shadow:0 0 0 2.5px #1D4ED8!important}
     .att-cal-legend{
@@ -678,6 +679,7 @@
       background:#3B82F6;clip-path:polygon(0 0,100% 0,0 100%);
     }
     .att-cal-leg-dot.absent{background:#FEE2E2;border:1.5px solid #FCA5A5}
+    .att-cal-leg-dot.day-off{background:#FEF9C3;border:1.5px solid #FDE68A}
     .att-cal-leg-dot.none{background:var(--cream-mid);border:1.5px solid var(--cream-dark)}
     .att-cal-leg-dot.today-dot{background:transparent;box-shadow:0 0 0 2px var(--rouge)}
 
@@ -4314,8 +4316,8 @@ function attEmployeeCard(e, isAdmin) {
         const timeLabel = (r.checkInTime && r.checkOutTime)
           ? `${r.checkInTime} – ${r.checkOutTime}`
           : r.checkInTime ? `с ${r.checkInTime}` : '';
-        const statusLabel = r.dayStatus === 'full' ? 'Полный день' : r.dayStatus === 'half' ? 'Неполный день' : 'Отсутствовал';
-        const statusClass = r.dayStatus === 'full' ? 'full' : r.dayStatus === 'half' ? 'half' : 'absent';
+        const statusLabel = r.dayStatus === 'full' ? 'Полный день' : r.dayStatus === 'half' ? 'Неполный день' : r.dayStatus === 'day_off' ? 'Выходной день' : 'Отсутствовал';
+        const statusClass = r.dayStatus === 'full' ? 'full' : r.dayStatus === 'half' ? 'half' : r.dayStatus === 'day_off' ? 'half' : 'absent';
         return `
         <div class="att-rec-item" id="attrec-${r.attendanceId}">
           <div class="att-rec-status ${statusClass}"></div>
@@ -4370,6 +4372,7 @@ function attEmployeeCard(e, isAdmin) {
           <option value="full">Полный день</option>
           <option value="half">Неполный день</option>
           <option value="absent">Отсутствовал</option>
+          <option value="day_off">Выходной день</option>
         </select>
       </div>
       <div id="am-time-block-${e.employeeId}" style="display:contents">
@@ -4858,9 +4861,9 @@ function buildLastRecords(empId) {
 
   const items = all.map(rec => {
     if (rec._type === 'att') {
-      const statusLabel = rec.dayStatus === 'full' ? 'Полный день' : rec.dayStatus === 'half' ? 'Неполный день' : 'Отсутствовал';
-      const iconClass   = rec.dayStatus === 'full' ? 'att-full' : rec.dayStatus === 'half' ? 'att-half' : 'att-absent';
-      const icon        = rec.dayStatus === 'full' ? '🟦' : rec.dayStatus === 'half' ? '🔷' : '🔴';
+      const statusLabel = rec.dayStatus === 'full' ? 'Полный день' : rec.dayStatus === 'half' ? 'Неполный день' : rec.dayStatus === 'day_off' ? 'Выходной день' : 'Отсутствовал';
+      const iconClass   = rec.dayStatus === 'full' ? 'att-full' : rec.dayStatus === 'half' ? 'att-half' : rec.dayStatus === 'day_off' ? 'att-half' : 'att-absent';
+      const icon        = rec.dayStatus === 'full' ? '🟦' : rec.dayStatus === 'half' ? '🔷' : rec.dayStatus === 'day_off' ? '🟡' : '🔴';
       const timeStr     = (rec.checkInTime && rec.checkOutTime)
         ? ` · ${rec.checkInTime} – ${rec.checkOutTime}` : rec.checkInTime ? ` · с ${rec.checkInTime}` : '';
       const commentStr  = rec.comment ? `<div class="last-rec-sub">${rec.comment}</div>` : '';
@@ -4910,7 +4913,7 @@ function openRecordDetail(type, id) {
     const months = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
     const d = new Date(rec.date + 'T12:00:00');
     const dateLabel = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-    const statusLabel = rec.dayStatus === 'full' ? '🟦 Полный день' : rec.dayStatus === 'half' ? '🔷 Неполный день' : '🔴 Отсутствовал';
+    const statusLabel = rec.dayStatus === 'full' ? '🟦 Полный день' : rec.dayStatus === 'half' ? '🔷 Неполный день' : rec.dayStatus === 'day_off' ? '🟡 Выходной день' : '🔴 Отсутствовал';
     const timeStr = (rec.checkInTime && rec.checkOutTime)
       ? `${rec.checkInTime} – ${rec.checkOutTime}`
       : rec.checkInTime ? `с ${rec.checkInTime}` : '—';
@@ -4996,9 +4999,10 @@ function buildAttCalendar(empId) {
 
     let cls = 'att-cal-day';
     if (!rec) cls += ' no-record';
-    else if (rec.dayStatus === 'full')   cls += ' full-day';
-    else if (rec.dayStatus === 'half')   cls += ' half-day';
-    else if (rec.dayStatus === 'absent') cls += ' absent-day';
+    else if (rec.dayStatus === 'full')    cls += ' full-day';
+    else if (rec.dayStatus === 'half')    cls += ' half-day';
+    else if (rec.dayStatus === 'absent')  cls += ' absent-day';
+    else if (rec.dayStatus === 'day_off') cls += ' day-off';
     if (isToday)    cls += ' today';
     if (isSelected) cls += ' cal-selected';
 
@@ -5027,6 +5031,7 @@ function buildAttCalendar(empId) {
       <div class="att-cal-leg-item"><div class="att-cal-leg-dot full"></div>Полный день</div>
       <div class="att-cal-leg-item"><div class="att-cal-leg-dot half"></div>Неполный день</div>
       <div class="att-cal-leg-item"><div class="att-cal-leg-dot absent"></div>Отсутствовал</div>
+      <div class="att-cal-leg-item"><div class="att-cal-leg-dot day-off"></div>Выходной день</div>
       <div class="att-cal-leg-item"><div class="att-cal-leg-dot none"></div>Нет отметки</div>
       <div class="att-cal-leg-item"><div class="att-cal-leg-dot today-dot"></div>Сегодня</div>
     </div>
@@ -5049,9 +5054,10 @@ function buildCalDayDetail(empId, iso, recMap) {
     </div>`;
   }
 
-  const statusLabel = rec.dayStatus === 'full'   ? '<span class="att-cal-detail-status-full">Полный день</span>'
-                    : rec.dayStatus === 'half'   ? '<span class="att-cal-detail-status-half">Неполный день</span>'
-                    :                              '<span class="att-cal-detail-status-absent">Отсутствовал</span>';
+  const statusLabel = rec.dayStatus === 'full'    ? '<span class="att-cal-detail-status-full">Полный день</span>'
+                    : rec.dayStatus === 'half'    ? '<span class="att-cal-detail-status-half">Неполный день</span>'
+                    : rec.dayStatus === 'day_off' ? '<span class="att-cal-detail-status-half">Выходной день</span>'
+                    :                               '<span class="att-cal-detail-status-absent">Отсутствовал</span>';
 
   const updatedAt = rec.updatedAt ? new Date(rec.updatedAt).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : '—';
 
@@ -5172,7 +5178,7 @@ function attMarkStatusChange(empId) {
   const status = document.getElementById('am-status-' + empId)?.value;
   const block = document.getElementById('am-time-block-' + empId);
   if (!block) return;
-  if (status === 'absent') {
+  if (status === 'absent' || status === 'day_off') {
     block.style.display = 'none';
   } else {
     block.style.display = 'contents';
@@ -5296,8 +5302,8 @@ function openEditAttRecord(recordId) {
   const rec = records.find(r => r.attendanceId === recordId);
   if (!rec) return;
 
-  const statusOptions = ['full','half','absent'].map(v => {
-    const label = v === 'full' ? 'Полный день' : v === 'half' ? 'Неполный день' : 'Отсутствовал';
+  const statusOptions = ['full','half','absent','day_off'].map(v => {
+    const label = v === 'full' ? 'Полный день' : v === 'half' ? 'Неполный день' : v === 'day_off' ? 'Выходной день' : 'Отсутствовал';
     return `<option value="${v}"${rec.dayStatus === v ? ' selected' : ''}>${label}</option>`;
   }).join('');
 
@@ -5339,9 +5345,7 @@ function editRecStatusChange() {
   const inG  = document.getElementById('er-in-group');
   const outG = document.getElementById('er-out-group');
   if (!inG || !outG) return;
-  if (status === 'absent') {
-    inG.style.display  = 'none';
-    outG.style.display = 'none';
+  if (status === 'absent' || status === 'day_off') {
   } else {
     inG.style.display  = '';
     outG.style.display = '';
@@ -5630,7 +5634,7 @@ function doExportAttendance() {
   const allRecords  = getAllAttendanceRecords().filter(function(r){ return r.date.startsWith(periodPrefix); });
   const allPayments = getAllAttendancePayments().filter(function(p){ return p.date.startsWith(periodPrefix); });
 
-  const statusRu  = { full: 'Полный день', half: 'Неполный день', absent: 'Отсутствовал' };
+  const statusRu  = { full: 'Полный день', half: 'Неполный день', absent: 'Отсутствовал', day_off: 'Выходной день' };
   const payTypeRu = { advance: 'Аванс', salary: 'Зарплата' };
   const methodRu  = { cash: 'Наличными', transfer: 'Перевод' };
   const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь',
